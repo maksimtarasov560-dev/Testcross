@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Тест: Анализирующее скрещивание (Testcross)</title>
+<style>
+  :root{
+    --neo:#00ff00;
+    --bg:#000;
+    --danger:#ff0033;
+    --panel: rgba(0,255,0,.07);
+    --panel2: rgba(0,255,0,.05);
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--neo);
+    font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    overflow-x:hidden;
+  }
+
+  /* Matrix canvas */
+  canvas#matrix{
+    position:fixed;
+    inset:0;
+    z-index:0;
+  }
+
+  .container{
+    position:relative;
+    z-index:10;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 18px 60px;
+  }
+
+  h1{
+    margin: 10px 0 14px;
+    text-align:center;
+    font-size: clamp(22px, 3.5vw, 34px);
+    text-shadow: 0 0 10px var(--neo);
+    letter-spacing: .5px;
+  }
+
+  /* Progress */
+  .progress-wrap{
+    border:1px solid var(--neo);
+    background: rgba(0,0,0,.55);
+    box-shadow: 0 0 10px rgba(0,255,0,.35);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    margin: 10px 0 18px;
+  }
+  .progress-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    font-size: 14px;
+    opacity:.95;
+  }
+  .bar{
+    margin-top:10px;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(0,255,0,.12);
+    overflow:hidden;
+    border: 1px solid rgba(0,255,0,.35);
+  }
+  .bar > div{
+    height:100%;
+    width:0%;
+    background: var(--neo);
+    box-shadow: 0 0 14px rgba(0,255,0,.65);
+    transition: width .25s ease;
+  }
+
+  details{
+    border:1px solid var(--neo);
+    background: var(--panel2);
+    padding: 12px 12px 10px;
+    border-radius: 14px;
+    box-shadow: 0 0 10px rgba(0,255,0,.25);
+    margin-bottom: 18px;
+  }
+  summary{
+    cursor:pointer;
+    font-weight:700;
+    font-size: 16px;
+    outline:none;
+  }
+  details p{
+    margin: 10px 0 0;
+    line-height: 1.35;
+  }
+  .hint-box{
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px dashed rgba(0,255,0,.55);
+    border-radius: 12px;
+    background: rgba(0,0,0,.35);
+    font-size: 14px;
+  }
+  .hint-box code{
+    color: var(--neo);
+  }
+
+  .question-card{
+    border:1px solid var(--neo);
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 14px 14px 10px;
+    margin: 0 0 16px;
+    box-shadow: 0 0 12px rgba(0,255,0,.25);
+  }
+  .q-title{
+    margin: 0 0 10px;
+    line-height: 1.35;
+    font-size: 16px;
+  }
+  .answers label{
+    display:flex;
+    gap:10px;
+    align-items:flex-start;
+    padding: 6px 8px;
+    border-radius: 10px;
+    cursor:pointer;
+    user-select:none;
+    transition: background .15s ease;
+  }
+  .answers label:hover{
+    background: rgba(0,255,0,.06);
+  }
+  input[type="radio"]{
+    margin-top: 2px;
+    accent-color: var(--neo);
+  }
+
+  .correct{ color: var(--neo); font-weight: 800; text-shadow: 0 0 10px rgba(0,255,0,.6); }
+  .wrong{ color: var(--danger); font-weight: 800; text-shadow: 0 0 10px rgba(255,0,51,.6); }
+
+  .controls{
+    display:flex;
+    gap: 12px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin-top: 14px;
+  }
+  .btn{
+    padding: 10px 18px;
+    border:1px solid var(--neo);
+    background: rgba(0,0,0,.6);
+    color: var(--neo);
+    border-radius: 14px;
+    cursor:pointer;
+    font-size: 16px;
+    transition: transform .08s ease, background .2s ease, color .2s ease;
+    box-shadow: 0 0 10px rgba(0,255,0,.18);
+  }
+  .btn:active{ transform: scale(.98); }
+  .btn:hover{
+    background: var(--neo);
+    color: #000;
+  }
+
+  #result{
+    margin-top: 18px;
+    text-align:center;
+    font-size: 18px;
+    line-height: 1.4;
+    text-shadow: 0 0 10px rgba(0,255,0,.35);
+  }
+
+  .footer-note{
+    text-align:center;
+    opacity:.8;
+    font-size: 12px;
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+<canvas id="matrix" aria-hidden="true"></canvas>
+
+<div class="container">
+  <h1>Тест: Анализирующее скрещивание (Testcross)</h1>
+
+  <div class="progress-wrap" aria-label="Прогресс теста">
+    <div class="progress-top">
+      <div><strong>Прогресс:</strong> <span id="answeredText">0 / 10</span></div>
+      <div><strong id="percentText">0%</strong></div>
+    </div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="progressFill"></div>
+    </div>
+  </div>
+
+  <details>
+    <summary>Подсказка / Теория</summary>
+    <div class="hint-box">
+      <p><strong>Анализирующее скрещивание</strong> — скрещивание особи с доминантным фенотипом <code>A_</code> с рецессивной гомозиготой <code>aa</code>, чтобы узнать генотип.</p>
+      <p><code>AA × aa → 100% Aa</code> (все доминантные по фенотипу)</p>
+      <p><code>Aa × aa → 1:1 (Aa : aa)</code></p>
+      <p style="margin-top:8px; opacity:.9;">(Сюда можно вставить свой код/теорию.)</p>
+    </div>
+  </details>
+
+  <div id="test"></div>
+
+  <div class="controls">
+    <button class="btn" onclick="check()">Проверить</button>
+    <button class="btn" onclick="resetTest()">Сбросить</button>
+  </div>
+
+  <div id="result"></div>
+  <div class="footer-note">Материал можно редактировать в массиве <strong>QUESTIONS</strong> внизу файла.</div>
+</div>
+
+<script>
+/* ============================
+   MATRIX BACKGROUND (canvas)
+   ============================ */
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas(){
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+let symbols = "01";
+symbols = symbols.split("");
+let fontSize = 14;
+let drops = [];
+
+function initDrops(){
+  const columns = Math.floor(canvas.width / fontSize);
+  drops = new Array(columns).fill(1);
+}
+initDrops();
+window.addEventListener("resize", initDrops);
+
+function drawMatrix(){
+  ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#00ff00";
+  ctx.font = fontSize + "px Courier New";
+
+  for(let i=0;i<drops.length;i++){
+    const text = symbols[(Math.random()*symbols.length)|0];
+    ctx.fillText(text, i*fontSize, drops[i]*fontSize);
+
+    if(drops[i]*fontSize > canvas.height && Math.random() > 0.95) drops[i] = 0;
+    drops[i]++;
+  }
+}
+setInterval(drawMatrix, 40);
+
+/* ==========================================
+   QUESTIONS — ЛЕГКО ИЗМЕНЯЕМЫЙ МАССИВ
+   (10 задач: 3 лёгкие, 3 средние, 4 сложные)
+   ========================================== */
+const QUESTIONS = [
+  // Лёгкие (1–3)
+  {
+    q: "1) Жёлтое растение A_ × aa дало 100% жёлтых. Генотип жёлтого родителя?",
+    options: ["AA", "Aa", "aa"],
+    correct: 0
+  },
+  {
+    q: "2) Какое расщепление ожидается при скрещивании Aa × aa?",
+    options: ["100% доминантных", "1:1 (доминантные : рецессивные)", "3:1"],
+    correct: 1
+  },
+  {
+    q: "3) Если при A_ × aa появились зелёные (aa) потомки — генотип A_ родителя равен…",
+    options: ["AA", "Aa", "невозможно определить"],
+    correct: 1
+  },
+
+  // Средние (4–6)
+  {
+    q: "4) A_ × aa → 40 жёлтых и 40 зелёных. Генотип жёлтого родителя?",
+    options: ["AA", "Aa"],
+    correct: 1
+  },
+  {
+    q: "5) A_ × aa → 80 потомков: все жёлтые. Что это означает?",
+    options: ["Жёлтый родитель AA", "Жёлтый родитель Aa", "Оба родителя aa"],
+    correct: 0
+  },
+  {
+    q: "6) Почему результаты testcross могут отличаться от идеального 1:1?",
+    options: ["Случайные статистические колебания (конечная выборка)", "Законы Менделя не работают", "Цвет зависит от настроения растения"],
+    correct: 0
+  },
+
+  // Сложные (7–10)
+  {
+    q: "7) A_ × aa → 140 потомков: 72 жёлтых и 68 зелёных. Какое теоретическое соотношение ожидается?",
+    options: ["1:1", "3:1", "2:1"],
+    correct: 0
+  },
+  {
+    q: "8) Какое скрещивание нужно провести, чтобы отличить AA от Aa у жёлтого растения?",
+    options: ["Скрестить с AA", "Скрестить с aa", "Скрестить с A_"],
+    correct: 1
+  },
+  {
+    q: "9) A_ × aa → 100 потомков: 95 жёлтых и 5 зелёных. Что вероятнее?",
+    options: ["Жёлтый родитель AA", "Жёлтый родитель Aa (есть сильное отклонение от теории)", "Жёлтый родитель aa"],
+    correct: 1
+  },
+  {
+    q: "10) Как повысить точность вывода по testcross в эксперименте?",
+    options: ["Увеличить число потомков и повторить опыт", "Выбрать самый красивый горох", "Сменить алфавит обозначений"],
+    correct: 0
+  }
+];
+
+/* ============================
+   RENDER TEST
+   ============================ */
+function renderTest(){
+  const testDiv = document.getElementById("test");
+  testDiv.innerHTML = "";
+
+  QUESTIONS.forEach((item, index) => {
+    const card = document.createElement("div");
+    card.className = "question-card";
+
+    let html = `<p class="q-title">${item.q}</p><div class="answers">`;
+    item.options.forEach((opt, i) => {
+      html += `
+        <label>
+          <input type="radio" name="q${index}" value="${i}">
+          <span>${opt}</span>
+        </label>`;
+    });
+    html += "</div>";
+    card.innerHTML = html;
+    testDiv.appendChild(card);
+  });
+
+  // Обновляем прогресс при выборе ответа
+  document.querySelectorAll('input[type="radio"]').forEach(r => {
+    r.addEventListener("change", updateProgress);
+  });
+
+  updateProgress();
+}
+
+renderTest();
+
+/* ============================
+   PROGRESS
+   ============================ */
+function countAnswered(){
+  let answered = 0;
+  for(let i=0;i<QUESTIONS.length;i++){
+    if(document.querySelector(`input[name="q${i}"]:checked`)) answered++;
+  }
+  return answered;
+}
+
+function updateProgress(){
+  const answered = countAnswered();
+  const total = QUESTIONS.length;
+  const percent = Math.round((answered/total)*100);
+
+  document.getElementById("answeredText").textContent = `${answered} / ${total}`;
+  document.getElementById("percentText").textContent = `${percent}%`;
+
+  document.getElementById("progressFill").style.width = percent + "%";
+  document.querySelector(".bar").setAttribute("aria-valuenow", String(percent));
+}
+
+/* ============================
+   CHECK + RESET
+   ============================ */
+function clearMarks(){
+  document.querySelectorAll(".answers label").forEach(l=>{
+    l.classList.remove("correct","wrong");
+  });
+}
+
+function check(){
+  clearMarks();
+
+  let score = 0;
+  const total = QUESTIONS.length;
+
+  QUESTIONS.forEach((q, index) => {
+    const selected = document.querySelector(`input[name="q${index}"]:checked`);
+    if(!selected) return;
+
+    const chosen = parseInt(selected.value, 10);
+    const label = selected.closest("label");
+
+    if(chosen === q.correct){
+      score++;
+      label.classList.add("correct");
+    } else {
+      label.classList.add("wrong");
+      // Подсветим правильный вариант
+      const right = document.querySelector(`input[name="q${index}"][value="${q.correct}"]`);
+      if(right) right.closest("label").classList.add("correct");
+    }
+  });
+
+  let comment = "";
+  if(score === total) comment = "Идеально! Ты отлично понимаешь testcross.";
+  else if(score >= 8) comment = "Отлично! Осталось чуть-чуть до максимума.";
+  else if(score >= 6) comment = "Хорошо. Повтори правило: AA×aa и Aa×aa.";
+  else if(score >= 4) comment = "Нужно закрепить: по появлению рецессивных определяй Aa.";
+  else comment = "Начни с подсказки и попробуй ещё раз.";
+
+  const answered = countAnswered();
+  document.getElementById("result").innerHTML =
+    `Результат: <strong>${score} / ${total}</strong><br>${comment}<br><span style="opacity:.9;">Отвечено: ${answered} / ${total}</span>`;
+}
+
+function resetTest(){
+  document.getElementById("result").innerHTML = "";
+  renderTest();
+}
+</script>
+</body>
+</html>
